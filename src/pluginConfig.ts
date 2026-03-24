@@ -4,7 +4,7 @@ const config: ExternalPluginConfig = {
     name: 'windy-plugin-adsb',
     version: '0.1.1',
     icon: '✈️',
-    title: 'ADSB',
+    title: 'ADSB Plugin',
     description: 'ADSB Traffic.',
     author: 'KA',
     repository: 'https://github.com/windycom/windy-plugin-template',
