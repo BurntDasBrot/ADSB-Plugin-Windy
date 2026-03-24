@@ -4,7 +4,10 @@
 
     let planes = [];
     let radarInterval;
-    let showOnlyHelicopters = false;
+    
+    // NEW UI CONTROLS
+    let pluginActive = true;
+    let searchQuery = '';
     
     let totalFound = 0;
     let currentlyVisible = 0;
@@ -23,7 +26,6 @@
         "KSEA": "Seattle", "KLAX": "Los Angeles", "KJFK": "New York (JFK)"
     };
 
-    // NEW: Canadian & Major North American Airline Codes
     const airlineDB = {
         "ACA": "Air Canada", "JZA": "Air Canada Express (Jazz)", "ROU": "Air Canada Rouge",
         "WJA": "WestJet", "WEN": "WestJet Encore", "WSW": "Swoop", 
@@ -95,12 +97,30 @@
         }
     }
 
+    // Reactively watch for toggle changes to clear the map
+    $: if (!pluginActive) {
+        clearPlanes();
+        apiStatus = "⏸️ Plugin Paused";
+        currentlyVisible = 0;
+    } else {
+        if (!isScanning) scanTheSkies();
+    }
+
+    function clearPlanes() {
+        planes.forEach(plane => map.removeLayer(plane));
+        planes = [];
+        if (activeTrackLine) {
+            map.removeLayer(activeTrackLine);
+            activeTrackLine = null;
+        }
+    }
+
     async function scanTheSkies() {
-        if (isScanning) return;
-        isScanning = true;
+        // Stop if toggle is off or already scanning
+        if (!pluginActive || isScanning) return;
         
-        let temporaryStatus = "Scanning Airplanes.live...";
-        apiStatus = temporaryStatus;
+        isScanning = true;
+        apiStatus = "Scanning Airplanes.live...";
 
         const center = map.getCenter();
         const bounds = map.getBounds();
@@ -121,17 +141,25 @@
             const data = await response.json();
             
             if (data && data.ac) {
-                planes.forEach(plane => map.removeLayer(plane));
-                planes = [];
+                clearPlanes();
                 
                 let localVisible = 0;
                 totalFound = data.ac.length; 
                 apiStatus = "✅ Active & Tracking";
                 
                 data.ac.forEach(planeData => {
-                    const hex = planeData.hex; 
                     const callsign = planeData.flight ? planeData.flight.trim() : "Unknown";
                     const registration = planeData.r ? planeData.r.trim() : "N/A";
+                    
+                    // NEW: Search Filter Logic
+                    if (searchQuery) {
+                        const query = searchQuery.toLowerCase();
+                        const flightMatch = callsign.toLowerCase().includes(query);
+                        const regMatch = registration.toLowerCase().includes(query);
+                        if (!flightMatch && !regMatch) return; // Skip if no match
+                    }
+
+                    const hex = planeData.hex; 
                     const latitude = planeData.lat;
                     const longitude = planeData.lon;
                     
@@ -141,8 +169,6 @@
                     
                     const flightState = getFlightState(planeData, altitudeFeet);
                     const craftInfo = getAircraftInfo(planeData, flightState.color);
-                    
-                    if (showOnlyHelicopters && !craftInfo.isHeli) return; 
                     
                     if (latitude && longitude) {
                         localVisible++; 
@@ -189,7 +215,6 @@
                         marker.on('popupopen', async () => {
                             if (activeTrackLine) { map.removeLayer(activeTrackLine); activeTrackLine = null; }
 
-                            // NEW: Decode the Airline if OpenSky fails to find the route
                             let airlineCode = callsign.length >= 3 ? callsign.substring(0, 3).toUpperCase() : "";
                             let airlineName = airlineDB[airlineCode] || "Private / Charter";
                             
@@ -288,32 +313,41 @@
 
     onDestroy(() => {
         clearInterval(radarInterval);
-        planes.forEach(plane => map.removeLayer(plane));
-        if (activeTrackLine) map.removeLayer(activeTrackLine);
+        clearPlanes();
     });
 </script>
 
-<div class="plugin__mobile-header">Live Aircraft Radar</div>
+<div class="plugin__mobile-header">ADSB Radar</div>
 <section class="plugin__content">
-    <h2>Flight Tracker Pro</h2>
-    <p>Live sweep via Airplanes.live.</p>
+    <h2>ADSB Plugin</h2>
     
-    <div class="status-box">
+    <div class="control-box toggle-container">
+        <label>
+            <input type="checkbox" bind:checked={pluginActive} />
+            <b>Enable ADSB Layer</b>
+        </label>
+    </div>
+
+    <div class="control-box">
+        <input 
+            type="text" 
+            placeholder="Search Flight or Reg (e.g. C-GERP, WEN3366)" 
+            bind:value={searchQuery}
+            on:input={() => { if(pluginActive) scanTheSkies(); }}
+            class="search-input"
+            disabled={!pluginActive}
+        />
+    </div>
+
+    <div class="status-box" style="opacity: {pluginActive ? '1' : '0.5'};">
         <div style="margin-bottom: 5px; font-weight: bold; color: {apiStatus.includes('ERROR') || apiStatus.includes('⚠️') ? '#feca57' : '#2ed573'};">
             {apiStatus}
         </div>
         Aircraft in area: <b>{totalFound}</b><br>
         Currently displaying: <b>{currentlyVisible}</b>
     </div>
-    
-    <div class="filter-box">
-        <label>
-            <input type="checkbox" bind:checked={showOnlyHelicopters} on:change={scanTheSkies}>
-            <b>Show Helicopters Only</b>
-        </label>
-    </div>
 
-    <div class="legend">
+    <div class="legend" style="opacity: {pluginActive ? '1' : '0.5'};">
         <b>Flight State Key:</b><br>
         <span style="color: #2ed573; font-size: 18px;">■</span> Climbing<br>
         <span style="color: #48dbfb; font-size: 18px;">■</span> Cruising (Level)<br>
@@ -321,17 +355,27 @@
         <span style="color: #ffffff; font-size: 18px; text-shadow: 0 0 1px #000;">■</span> On Ground
     </div>
 
-    <button on:click={scanTheSkies}>Force Radar Sweep</button>
+    <button on:click={scanTheSkies} disabled={!pluginActive} style="opacity: {pluginActive ? '1' : '0.5'};">
+        Force Radar Sweep
+    </button>
 </section>
 
 <style>
     .plugin__content { padding: 15px; }
+    
+    .control-box { background: rgba(255, 255, 255, 0.1); padding: 10px; border-radius: 5px; margin-bottom: 12px; border: 1px solid rgba(255, 255, 255, 0.2); }
+    .toggle-container label { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 15px; }
+    .toggle-container input { cursor: pointer; width: 18px; height: 18px; }
+    
+    .search-input { width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #555; background: #222; color: white; font-size: 14px; box-sizing: border-box; }
+    .search-input:disabled { background: #444; cursor: not-allowed; }
+    
     .status-box { background: rgba(0, 0, 0, 0.2); padding: 10px; margin-bottom: 15px; border-radius: 5px; font-size: 13px; line-height: 1.5; transition: all 0.3s ease; }
-    .legend { background: rgba(0,0,0,0.2); padding: 10px; border-radius: 5px; font-size: 13px; margin-bottom: 15px; line-height: 1.6; }
-    .filter-box { background: rgba(255, 255, 255, 0.1); padding: 12px; border-radius: 5px; margin-bottom: 15px; border: 1px solid rgba(255, 255, 255, 0.2); }
-    .filter-box label { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; }
-    .filter-box input { cursor: pointer; width: 16px; height: 16px; }
-    button { background-color: #ff0000; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 5px; font-weight: bold; width: 100%; margin-top: 10px; }
-    button:hover { background-color: #cc0000; }
+    .legend { background: rgba(0,0,0,0.2); padding: 10px; border-radius: 5px; font-size: 13px; margin-bottom: 15px; line-height: 1.6; transition: all 0.3s ease; }
+    
+    button { background-color: #ff0000; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 5px; font-weight: bold; width: 100%; margin-top: 5px; transition: all 0.3s ease; }
+    button:hover:not(:disabled) { background-color: #cc0000; }
+    button:disabled { cursor: not-allowed; }
+    
     :global(.clear-icon) { background: transparent !important; border: none !important; }
 </style>

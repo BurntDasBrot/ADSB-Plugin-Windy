@@ -1,7 +1,7 @@
 {
-    "name": "windy-plugin-template",
+    "name": "windy-plugin-adsb",
     "version": "5.0.1",
-    "description": "Template for developing Windy Plugins",
+    "description": "Windy adsb plugin",
     "main": "dist/plugin.min.js",
     "type": "module",
     "scripts": {

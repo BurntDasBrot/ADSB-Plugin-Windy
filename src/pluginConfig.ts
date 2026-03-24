@@ -1,17 +1,17 @@
 import type { ExternalPluginConfig } from '@windy/interfaces';
 
 const config: ExternalPluginConfig = {
-    name: 'windy-plugin-my-plugin',
-    version: '0.1.0',
-    icon: '🔌',
-    title: 'This is my first plugin',
-    description: 'This is my first plugin.',
-    author: 'John Doe (optional company name)',
+    name: 'windy-plugin-ADSB',
+    version: '1.0.0',
+    icon: '✈️',
+    title: 'ADSB',
+    description: 'ADSB Traffic.',
+    author: 'KA',
     repository: 'https://github.com/windycom/windy-plugin-template',
-    desktopUI: 'rhpane',
-    mobileUI: 'fullscreen',
+    desktopUI: 'embedded',
+    mobileUI: 'small',
     routerPath: '/my-plugin',
-    private: true,
+    private: false,
 };
 
 export default config;
