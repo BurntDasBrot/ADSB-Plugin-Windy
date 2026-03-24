@@ -1,8 +1,8 @@
 import type { ExternalPluginConfig } from '@windy/interfaces';
 
 const config: ExternalPluginConfig = {
-    name: 'windy-plugin-ADSB',
-    version: '1.0.0',
+    name: 'windy-plugin-adsb',
+    version: '0.1.1',
     icon: '✈️',
     title: 'ADSB',
     description: 'ADSB Traffic.',
